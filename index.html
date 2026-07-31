@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BidForge — Construction Bid Calculator</title>
+<style>
+:root {
+  --bg: #0d1117; --card: #161b22; --border: #30363d;
+  --amber: #f39c12; --gold: #e6a817; --dim: #8b949e;
+  --text: #c9d1d9; --green: #3fb950; --red: #f85149;
+  --blue: #58a6ff; --mono: 'SF Mono','Fira Code','Cascadia Code',monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; min-height: 100vh; padding: 2rem 1rem 300px; }
+.container { max-width: 900px; margin: 0 auto; }
+header { text-align: center; margin-bottom: 2rem; }
+header h1 { font-size: 2rem; color: var(--amber); font-family: var(--mono); margin-bottom: 0.25rem; }
+header .sub { color: var(--dim); font-size: 0.9rem; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; }
+.card h2 { font-size: 1.1rem; color: var(--amber); margin-bottom: 1rem; font-family: var(--mono); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+label { display: block; font-size: 0.8rem; color: var(--dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+input, select { width: 100%; padding: 0.5rem 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-family: var(--mono); font-size: 0.9rem; }
+input:focus, select:focus { outline: none; border-color: var(--amber); }
+.input-group { margin-bottom: 0.75rem; }
+.btn { padding: 0.5rem 1rem; border: 1px solid var(--amber); background: transparent; color: var(--amber); border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 0.85rem; transition: all 0.2s; }
+.btn:hover { background: var(--amber); color: var(--bg); }
+.btn-sm { padding: 0.3rem 0.7rem; font-size: 0.75rem; }
+.btn-danger { border-color: var(--red); color: var(--red); }
+.btn-danger:hover { background: var(--red); color: var(--bg); }
+
+/* Bid summary */
+.summary-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.85rem; }
+.summary-table td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
+.summary-table td:first-child { color: var(--dim); }
+.summary-table td:last-child { text-align: right; color: var(--text); }
+.summary-table tr.total td { border-top: 2px solid var(--amber); color: var(--amber); font-weight: bold; font-size: 1rem; padding-top: 0.75rem; }
+.summary-table tr.subtotal td { border-top: 1px solid var(--border); color: var(--dim); font-weight: bold; }
+
+.line-item { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 0.82rem; }
+.line-item .cat { color: var(--dim); width: 60px; font-size: 0.75rem; }
+.line-item .desc { flex: 1; color: var(--text); }
+.line-item .cost { color: var(--amber); text-align: right; min-width: 80px; }
+.line-item .remove { color: var(--red); cursor: pointer; margin-left: 0.5rem; font-size: 0.85rem; visibility: hidden; }
+.line-item:hover .remove { visibility: visible; }
+
+/* Break-even card */
+.be-result { font-family: var(--mono); }
+.be-result .direct { color: var(--dim); font-size: 0.9rem; }
+.be-result .be { color: var(--amber); font-size: 1.5rem; font-weight: bold; margin: 0.5rem 0; }
+.be-result .note { color: var(--green); font-size: 0.85rem; }
+
+/* Change order history */
+.co-item { padding: 0.5rem; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 0.82rem; display: flex; justify-content: space-between; }
+.co-item .co-desc { color: var(--text); }
+.co-item .co-amt { color: var(--amber); }
+
+/* Terminal */
+.terminal { background: #0a0e14; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); width: 95%; max-width: 900px; z-index: 10; }
+.terminal-bar { background: #161b22; padding: 0.5rem 1rem; display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--border); }
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot.red { background: var(--red); }
+.dot.yellow { background: var(--amber); }
+.dot.green { background: var(--green); }
+.terminal-bar .title { color: var(--dim); font-family: var(--mono); font-size: 0.8rem; margin-left: 0.5rem; }
+.terminal-body { padding: 1rem; font-family: var(--mono); font-size: 0.8rem; line-height: 1.6; }
+.terminal-body .line { margin-bottom: 0.15rem; }
+.terminal-body .divider { color: var(--border); }
+.terminal-body .link { color: var(--blue); text-decoration: none; }
+.terminal-body .link:hover { text-decoration: underline; }
+
+.tab-bar { display: flex; gap: 0; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+.tab { padding: 0.5rem 1.25rem; cursor: pointer; color: var(--dim); font-family: var(--mono); font-size: 0.85rem; border-bottom: 2px solid transparent; transition: all 0.2s; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--amber); border-bottom-color: var(--amber); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.inline-flex { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; }
+
+@media (max-width: 600px) {
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  body { padding: 1rem 0.5rem 300px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>💰 BidForge</h1>
+    <div class="sub">construction bid &middot; budget &middot; break-even calculator</div>
+  </header>
+
+  <div class="tab-bar">
+    <div class="tab active" onclick="switchTab('builder')">Bid Builder</div>
+    <div class="tab" onclick="switchTab('breakeven')">Break-Even</div>
+    <div class="tab" onclick="switchTab('changeorders')">Change Orders</div>
+  </div>
+
+  <!-- BID BUILDER TAB -->
+  <div class="tab-panel active" id="panel-builder">
+    <div class="card">
+      <h2>📋 Project Setup</h2>
+      <div class="grid3">
+        <div class="input-group">
+          <label>Project Name</label>
+          <input type="text" id="project-name" value="Kitchen Remodel" oninput="recalc()">
+        </div>
+        <div class="input-group">
+          <label>Region</label>
+          <select id="region" onchange="recalc()">
+            <option value="midwest">Midwest</option>
+            <option value="northeast">Northeast</option>
+            <option value="southeast">Southeast</option>
+            <option value="west">West</option>
+            <option value="national">National Avg</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>Tax Rate (%)</label>
+          <input type="number" id="tax-rate" value="7.25" step="0.01" min="0" oninput="recalc()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>👷 Labor</h2>
+      <div id="labor-rows"></div>
+      <button class="btn btn-sm" onclick="addLabor()" style="margin-top:0.5rem">+ Add Labor</button>
+    </div>
+
+    <div class="card">
+      <h2>📦 Materials</h2>
+      <div id="material-rows"></div>
+      <button class="btn btn-sm" onclick="addMaterial()" style="margin-top:0.5rem">+ Add Material</button>
+    </div>
+
+    <div class="card">
+      <h2>🏢 Subcontractors</h2>
+      <div id="sub-rows"></div>
+      <button class="btn btn-sm" onclick="addSub()" style="margin-top:0.5rem">+ Add Subcontractor</button>
+    </div>
+
+    <div class="card">
+      <h2>📎 Other Costs</h2>
+      <div id="other-rows"></div>
+      <button class="btn btn-sm" onclick="addOther()" style="margin-top:0.5rem">+ Add Other Cost</button>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ Overhead & Profit</h2>
+      <div class="grid2">
+        <div class="input-group">
+          <label>Overhead %</label>
+          <input type="number" id="oh-pct" value="12" step="0.5" min="0" oninput="recalc()">
+        </div>
+        <div class="input-group">
+          <label>Profit %</label>
+          <input type="number" id="profit-pct" value="15" step="0.5" min="0" oninput="recalc()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📊 Bid Summary</h2>
+      <table class="summary-table" id="summary-table">
+        <tbody id="summary-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- BREAK-EVEN TAB -->
+  <div class="tab-panel" id="panel-breakeven">
+    <div class="card">
+      <h2>🎯 Break-Even Calculator</h2>
+      <p style="color:var(--dim);font-size:0.85rem;margin-bottom:1rem">Uses the bid data from the Builder tab. Adjust the profit slider to find your floor.</p>
+      <div class="be-result" id="be-result">
+        <div class="direct">Calculating...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHANGE ORDERS TAB -->
+  <div class="tab-panel" id="panel-changeorders">
+    <div class="card">
+      <h2>📝 Add Change Order</h2>
+      <div class="grid3">
+        <div class="input-group">
+          <label>Description</label>
+          <input type="text" id="co-desc" placeholder="e.g. Extra framing">
+        </div>
+        <div class="input-group">
+          <label>Labor Hours</label>
+          <input type="number" id="co-labor" value="0" step="0.5" min="0">
+        </div>
+        <div class="input-group">
+          <label>Materials ($)</label>
+          <input type="number" id="co-materials" value="0" step="10" min="0">
+        </div>
+      </div>
+      <button class="btn" onclick="addChangeOrder()" style="margin-top:0.75rem">+ Add Change Order</button>
+    </div>
+    <div class="card">
+      <h2>📋 Change Order History</h2>
+      <div id="co-list"><div style="color:var(--dim);font-size:0.85rem">No change orders yet.</div></div>
+      <div style="margin-top:1rem;font-family:var(--mono);color:var(--amber);font-size:0.9rem;font-weight:bold" id="co-total"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TERMINAL END CARD -->
+<div class="terminal">
+  <div class="terminal-bar">
+    <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+    <span class="title">bidforge — zsh</span>
+  </div>
+  <div class="terminal-body">
+    <div class="line"><span style="color:var(--green)">➜</span> <span style="color:var(--amber)">bidforge</span> calc kitchen_remodel.json</div>
+    <div class="line divider">─────────────────────────────</div>
+    <div class="line">💰 <strong>BidForge</strong> — construction bid & budget calculator</div>
+    <div class="line">zero dependencies &middot; Python stdlib &middot; runs anywhere</div>
+    <div class="line">&nbsp;</div>
+    <div class="line"><span style="color:var(--green)">▸</span> github: <a class="link" href="https://github.com/realMNohgee/bidforge" target="_blank">github.com/realMNohgee/bidforge</a></div>
+    <div class="line"><span style="color:var(--green)">▸</span> marketplace: <a class="link" href="https://hermtica.com/marketplace" target="_blank">hermtica.com/marketplace</a></div>
+  </div>
+</div>
+
+<script>
+var REGIONS = {
+  midwest: {carpenter:42,laborer:32,electrician:68,plumber:65,supervisor:55,operator:48},
+  northeast: {carpenter:58,laborer:42,electrician:82,plumber:78,supervisor:70,operator:55},
+  southeast: {carpenter:38,laborer:28,electrician:55,plumber:52,supervisor:45,operator:40},
+  west: {carpenter:52,laborer:38,electrician:75,plumber:72,supervisor:62,operator:50},
+  national: {carpenter:45,laborer:34,electrician:65,plumber:62,supervisor:55,operator:45}
+};
+var changeOrders = [];
+var laborId=0, matId=0, subId=0, otherId=0;
+
+function fmt(n) { return '$' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function addLabor() {
+  laborId++;
+  var d = document.getElementById('labor-rows');
+  var rates = REGIONS[document.getElementById('region').value];
+  var opts = Object.keys(REGIONS.midwest).map(function(r){ return '<option value="'+r+'">'+r+' ($'+rates[r]+'/hr)<'+'/option>'; }).join('');
+  d.insertAdjacentHTML('beforeend',
+    '<div class="line-item" id="lab-'+laborId+'">'+
+    '<span class="cat">[lab]</span>'+
+    '<select onchange="recalc()" style="width:140px;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px">'+opts+'<'+'/select>'+
+    '<input type="number" value="40" step="1" min="1" style="width:70px;margin-left:0.3rem;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()" placeholder="hrs">'+
+    '<span style="font-size:0.7rem;color:var(--dim);margin-left:0.3rem">hrs</span>'+
+    '<input type="number" value="1" step="1" min="1" style="width:50px;margin-left:0.3rem;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()" placeholder="crew">'+
+    '<span style="font-size:0.7rem;color:var(--dim);margin-left:0.3rem">crew</span>'+
+    '<span class="cost" id="lab-cost-'+laborId+'"></span>'+
+    '<span class="remove" onclick="document.getElementById(\'lab-'+laborId+'\').remove();recalc()">✕<'+'/span>'+
+    '<'+'/div>');
+  recalc();
+}
+
+function addMaterial() {
+  matId++;
+  var d = document.getElementById('material-rows');
+  d.insertAdjacentHTML('beforeend',
+    '<div class="line-item" id="mat-'+matId+'">'+
+    '<span class="cat">[mat]</span>'+
+    '<input type="text" value="Material" style="flex:1;margin:0 0.3rem;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()">'+
+    '<span class="cost">$<'+'/span>'+
+    '<input type="number" value="500" step="10" min="0" style="width:80px;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()">'+
+    '<span class="remove" onclick="document.getElementById(\'mat-'+matId+'\').remove();recalc()">✕<'+'/span>'+
+    '<'+'/div>');
+  recalc();
+}
+
+function addSub() {
+  subId++;
+  var d = document.getElementById('sub-rows');
+  d.insertAdjacentHTML('beforeend',
+    '<div class="line-item" id="sub-'+subId+'">'+
+    '<span class="cat">[sub]</span>'+
+    '<input type="text" value="Subcontractor" style="flex:1;margin:0 0.3rem;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()">'+
+    '<span class="cost">$<'+'/span>'+
+    '<input type="number" value="2000" step="100" min="0" style="width:80px;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()">'+
+    '<span class="remove" onclick="document.getElementById(\'sub-'+subId+'\').remove();recalc()">✕<'+'/span>'+
+    '<'+'/div>');
+  recalc();
+}
+
+function addOther() {
+  otherId++;
+  var d = document.getElementById('other-rows');
+  d.insertAdjacentHTML('beforeend',
+    '<div class="line-item" id="oth-'+otherId+'">'+
+    '<span class="cat">[oth]</span>'+
+    '<input type="text" value="Other cost" style="flex:1;margin:0 0.3rem;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()">'+
+    '<span class="cost">$<'+'/span>'+
+    '<input type="number" value="200" step="10" min="0" style="width:80px;padding:0.2rem 0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.78rem;border-radius:3px" oninput="recalc()">'+
+    '<span class="remove" onclick="document.getElementById(\'oth-'+otherId+'\').remove();recalc()">✕<'+'/span>'+
+    '<'+'/div>');
+  recalc();
+}
+
+function recalc() {
+  var region = document.getElementById('region').value;
+  var rates = REGIONS[region];
+  var totalLabor = 0, totalMats = 0, totalSubs = 0, totalOther = 0;
+
+  // Labor rows
+  var lrows = document.querySelectorAll('#labor-rows .line-item');
+  lrows.forEach(function(row) {
+    var sel = row.querySelector('select');
+    var inputs = row.querySelectorAll('input[type=number]');
+    if (!sel || inputs.length < 2) return;
+    var role = sel.value;
+    var hours = parseFloat(inputs[0].value) || 0;
+    var crew = parseFloat(inputs[1].value) || 1;
+    var rate = rates[role] || 40;
+    var cost = hours * rate * crew;
+    totalLabor += cost;
+    var costSpan = row.querySelector('.cost');
+    if (costSpan) costSpan.textContent = '$' + cost.toLocaleString('en-US',{minimumFractionDigits:2});
+  });
+
+  // Material rows
+  document.querySelectorAll('#material-rows .line-item').forEach(function(row) {
+    var inputs = row.querySelectorAll('input[type=number]');
+    if (inputs.length < 1) return;
+    var cost = parseFloat(inputs[0].value) || 0;
+    totalMats += cost;
+  });
+
+  // Sub rows
+  document.querySelectorAll('#sub-rows .line-item').forEach(function(row) {
+    var inputs = row.querySelectorAll('input[type=number]');
+    if (inputs.length < 1) return;
+    var cost = parseFloat(inputs[0].value) || 0;
+    totalSubs += cost;
+  });
+
+  // Other rows
+  document.querySelectorAll('#other-rows .line-item').forEach(function(row) {
+    var inputs = row.querySelectorAll('input[type=number]');
+    if (inputs.length < 1) return;
+    var cost = parseFloat(inputs[0].value) || 0;
+    totalOther += cost;
+  });
+
+  var changeTotal = changeOrders.reduce(function(s, co) { return s + co.amount; }, 0);
+
+  var directCost = totalLabor + totalMats + totalSubs + totalOther + changeTotal;
+  var taxRate = (parseFloat(document.getElementById('tax-rate').value) || 0) / 100;
+  var ohPct = (parseFloat(document.getElementById('oh-pct').value) || 0) / 100;
+  var profitPct = (parseFloat(document.getElementById('profit-pct').value) || 0) / 100;
+  var tax = directCost * taxRate;
+  var oh = directCost * ohPct;
+  var profit = (directCost + oh) * profitPct;
+  var bidPrice = directCost + tax + oh + profit;
+  var breakEven = directCost + tax + oh;
+  var margin = bidPrice > 0 ? (profit / bidPrice * 100) : 0;
+
+  // Summary table
+  var sb = document.getElementById('summary-body');
+  var rows = [
+    ['', 'Labor', fmt(totalLabor)],
+    ['', 'Materials', fmt(totalMats)],
+    ['', 'Subcontractors', fmt(totalSubs)],
+    ['', 'Other Costs', fmt(totalOther)],
+    ['', 'Change Orders', fmt(changeTotal)],
+  ];
+  if (changeTotal > 0) rows.push(['sub', 'Direct Cost (incl. changes)', fmt(directCost)]);
+  else rows.push(['sub', 'Direct Cost', fmt(directCost)]);
+  rows.push(['', 'Tax (' + (taxRate*100).toFixed(2) + '%)', fmt(tax)]);
+  rows.push(['', 'Overhead (' + (ohPct*100).toFixed(1) + '%)', fmt(oh)]);
+  rows.push(['', 'Profit (' + (profitPct*100).toFixed(1) + '%)', fmt(profit)]);
+  rows.push(['total', 'BID PRICE', fmt(bidPrice)]);
+
+  sb.innerHTML = rows.map(function(r) {
+    var cls = r[0] === 'sub' ? 'subtotal' : (r[0] === 'total' ? 'total' : '');
+    return '<tr class="'+cls+'"><td>'+r[1]+'<'+'/td><td>'+r[2]+'<'+'/td><'+'/tr>';
+  }).join('');
+
+  // Break-even tab
+  document.getElementById('be-result').innerHTML =
+    '<div class="direct">Direct Cost: ' + fmt(directCost) + ' &middot; Tax + OH: ' + fmt(tax + oh) + '<'+'/div>' +
+    '<div class="be">Break-Even: ' + fmt(breakEven) + '<'+'/div>' +
+    '<div class="note">Every dollar above this is profit. Margin: ' + margin.toFixed(1) + '%<'+'/div>';
+
+  // Change order total
+  document.getElementById('co-total').textContent = changeTotal > 0 ? 'Total change orders: ' + fmt(changeTotal) : '';
+
+  // Update region dropdowns in labor rows
+  lrows.forEach(function(row) {
+    var sel = row.querySelector('select');
+    if (!sel) return;
+    var currentRole = sel.value;
+    var newRates = REGIONS[region];
+    var newOpts = Object.keys(REGIONS.midwest).map(function(r){
+      return '<option value="'+r+'"'+(r===currentRole?' selected':'')+'>'+r+' ($'+newRates[r]+'/hr)<'+'/option>';
+    }).join('');
+    sel.innerHTML = newOpts;
+  });
+}
+
+function addChangeOrder() {
+  var desc = document.getElementById('co-desc').value.trim() || 'Change Order #' + (changeOrders.length+1);
+  var laborHrs = parseFloat(document.getElementById('co-labor').value) || 0;
+  var materials = parseFloat(document.getElementById('co-materials').value) || 0;
+  var region = document.getElementById('region').value;
+  var rates = REGIONS[region];
+  var laborCost = laborHrs * (rates.laborer || 32);
+  var amount = laborCost + materials;
+
+  changeOrders.push({desc: desc, laborHrs: laborHrs, materials: materials, amount: amount});
+
+  var list = document.getElementById('co-list');
+  var html = '';
+  changeOrders.forEach(function(co, i) {
+    html += '<div class="co-item"><span class="co-desc">#'+(i+1)+' '+co.desc+' ('+co.laborHrs+'hrs + $'+co.materials+')<'+'/span><span class="co-amt">'+fmt(co.amount)+'<'+'/span><'+'/div>';
+  });
+  if (!html) html = '<div style="color:var(--dim);font-size:0.85rem">No change orders yet.<'+'/div>';
+  list.innerHTML = html;
+  document.getElementById('co-desc').value = '';
+  document.getElementById('co-labor').value = '0';
+  document.getElementById('co-materials').value = '0';
+  recalc();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+  document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+  event.target.classList.add('active');
+  document.getElementById('panel-' + tab).classList.add('active');
+  recalc();
+}
+
+// Initialize with sample data
+addLabor(); addLabor();
+addMaterial(); addMaterial(); addMaterial();
+addSub(); addSub();
+addOther(); addOther();
+recalc();
+</script>
+</body>
+</html>
